@@ -1,0 +1,109 @@
+#!/bin/sh
+# Hall of Fame admin. In the Dokploy terminal just run `hof`; locally run `npm run hof -- <command>`.
+set -eu
+
+DB="${DATA_DIR:-$PWD/.data}/whosethat.db"
+BACKUP_DIR="$(dirname "$DB")/backups"
+
+usage() {
+  cat <<EOF
+Hall of Fame admin   (database: $DB)
+
+  hof list [N]              Show the top N entries (default 20)
+  hof search TEXT           Find entries whose name contains TEXT
+  hof stats                 Entry count, perfect runs, newest entry
+  hof delete ID [-y]        Remove an entry (asks first unless -y)
+  hof rename ID NEW NAME    Change an entry's name
+  hof backup                Copy the database into $BACKUP_DIR
+  hof export                Print every entry as CSV (hof export > hof.csv)
+  hof sql                   Open a SQL shell on the database (.quit to leave)
+EOF
+}
+
+need_db() {
+  if [ ! -f "$DB" ]; then
+    echo "No database at $DB yet. It's created the first time someone opens the Hall of Fame." >&2
+    exit 1
+  fi
+}
+
+need_id() {
+  case "${1:-}" in
+    '' | *[!0-9]*) echo "ID must be a number (see the first column of 'hof list')." >&2; exit 1 ;;
+  esac
+}
+
+q() { sqlite3 -cmd ".timeout 5000" "$@"; }
+
+ROWS="SELECT ROW_NUMBER() OVER (ORDER BY misses, time_ms, id) AS rank, id, name, misses,
+        printf('%dh %02dm', time_ms / 3600000, (time_ms / 60000) % 60) AS time,
+        substr(created_at, 1, 16) AS added
+      FROM hall_of_fame"
+
+cmd="${1:-help}"
+[ $# -gt 0 ] && shift
+
+case "$cmd" in
+  list)
+    need_db
+    n="${1:-20}"; need_id "$n"
+    q -box "$DB" "SELECT * FROM ($ROWS) ORDER BY rank LIMIT $n;"
+    ;;
+  search)
+    need_db
+    [ $# -ge 1 ] || { echo "Usage: hof search TEXT" >&2; exit 1; }
+    text=$(printf '%s' "$*" | sed "s/'/''/g")
+    q -box "$DB" "SELECT * FROM ($ROWS) WHERE name LIKE '%$text%' ORDER BY rank;"
+    ;;
+  stats)
+    need_db
+    q -box "$DB" "SELECT COUNT(*) AS entries,
+                         SUM(misses = 0) AS perfect_runs,
+                         MAX(created_at) AS newest
+                  FROM hall_of_fame;"
+    ;;
+  delete)
+    need_db
+    id="${1:-}"; need_id "$id"
+    row=$(q "$DB" "SELECT id || ': ' || name || ' (' || misses || ' misses)' FROM hall_of_fame WHERE id = $id;")
+    [ -n "$row" ] || { echo "No entry with id $id." >&2; exit 1; }
+    if [ "${2:-}" != "-y" ]; then
+      printf 'Delete %s? This cannot be undone. [y/N] ' "$row"
+      read -r answer
+      [ "$answer" = "y" ] || [ "$answer" = "Y" ] || { echo "Kept it."; exit 0; }
+    fi
+    q "$DB" "DELETE FROM hall_of_fame WHERE id = $id;"
+    echo "Deleted $row"
+    ;;
+  rename)
+    need_db
+    id="${1:-}"; need_id "$id"; shift
+    [ $# -ge 1 ] || { echo "Usage: hof rename ID NEW NAME" >&2; exit 1; }
+    name=$(printf '%s' "$*" | sed "s/'/''/g")
+    changed=$(q "$DB" "UPDATE hall_of_fame SET name = '$name' WHERE id = $id; SELECT changes();")
+    [ "$changed" = "1" ] && echo "Renamed entry $id to: $*" || { echo "No entry with id $id." >&2; exit 1; }
+    ;;
+  backup)
+    need_db
+    mkdir -p "$BACKUP_DIR"
+    file="$BACKUP_DIR/whosethat-$(date -u +%Y%m%d-%H%M%S).db"
+    q "$DB" ".backup '$file'"
+    echo "Saved $file"
+    ;;
+  export)
+    need_db
+    q -csv -header "$DB" "SELECT id, name, misses, time_ms, created_at FROM hall_of_fame ORDER BY misses, time_ms, id;"
+    ;;
+  sql)
+    need_db
+    exec sqlite3 -cmd ".timeout 5000" -cmd ".mode box" "$DB"
+    ;;
+  help | -h | --help)
+    usage
+    ;;
+  *)
+    echo "Unknown command: $cmd" >&2
+    usage >&2
+    exit 1
+    ;;
+esac

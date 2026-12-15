@@ -1,36 +1,62 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# Who's That Pokémon?
 
-## Getting Started
+A guessing game for kids. A Pokémon's silhouette appears on a burst like the one in the show, and the player picks its name from four choices.
 
-First, run the development server:
+- 10 or 15 seconds to answer. A wrong answer or running out of time costs one of 5 tries.
+- Every answer reveals the Pokémon and says its name out loud, so kids learn how to say it.
+- Choose any mix of: all 1025, Gen 1–9, Starters, Legendary, Mythical, Mega, Gigantamax.
+- Guess your way through all 1025 (with tries left) to add a nickname to the Hall of Fame.
+- Games save automatically and pause when the app goes to the background, so a long run can be finished later.
+- Installable from the browser to the home screen (PWA) on Android and iOS.
+
+## Run it
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+npm install
+npm run dev        # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+## How it's put together
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+| Path | What it does |
+| --- | --- |
+| `lib/pokedex.json` | Every Pokémon the game uses (names, generation, legendary/mythical, Mega and Gigantamax forms). Built from PokeAPI by `npm run pokedex`. Rerun it when new Pokémon come out. |
+| `lib/pokedex.ts` | The selectable sets (generations, starters...) and picture URLs. |
+| `lib/game.ts` | Game rules: shuffling, the four choices, tries, winning and losing. No React in here. |
+| `components/` | The screens: home, play, results, Hall of Fame, plus the drawn backdrop and burst. |
+| `app/api/hall-of-fame` | Hall of Fame API. Names are checked in `lib/leaderboard.ts`. |
+| `lib/leaderboard-store.ts` | Saves the Hall of Fame in SQLite at `$DATA_DIR/whosethat.db` (default `.data/`). |
+| `bin/hof` | Hall of Fame admin command (see below). |
+| `components/Sprite.tsx` | Pokémon pictures, served through Next's image optimizer. |
+| `public/sw.js` | Service worker: caches pictures so repeat games load fast. |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Pokémon pictures and PokeAPI
 
-## Learn More
+The game never calls PokeAPI while people play: all Pokémon data is in `lib/pokedex.json`. Pictures come from PokeAPI's sprite repository on GitHub, but players don't fetch them from GitHub. Your server downloads each picture once, saves a small WebP copy (Pikachu goes from 118 KB to 17 KB) and serves that copy to everyone for a year. Copies live in `.next/cache/images`. A redeploy clears them, so each picture is fetched once more after that.
 
-To learn more about Next.js, take a look at the following resources:
+## Deploy on Dokploy
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+1. Create an application from this repo with build type **Dockerfile**.
+2. Under **Advanced → Volumes/Mounts**, add a volume mounted at `/app/data`. This keeps the Hall of Fame database between deploys. Without it, every deploy starts an empty Hall of Fame.
+3. Point a domain at container port **3000** and deploy.
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+## Hall of Fame admin
 
-## Deploy on Vercel
+Open the container terminal in Dokploy and run `hof`. Locally, use `npm run hof -- <command>`.
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+```text
+hof list [N]              Show the top N entries (default 20)
+hof search TEXT           Find entries whose name contains TEXT
+hof stats                 Entry count, perfect runs, newest entry
+hof delete ID [-y]        Remove an entry (asks first unless -y)
+hof rename ID NEW NAME    Change an entry's name
+hof backup                Copy the database into /app/data/backups
+hof export                Print every entry as CSV
+hof sql                   Open a SQL shell (table: hall_of_fame)
+```
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Before going live
+
+- **Scores are trusted.** The server checks that scores are possible, but a determined player could still send a fake one. Add rate limiting, and check entries by hand if that matters.
+- **Native apps.** The simplest path to an APK and an iOS app is wrapping this site with [Capacitor](https://capacitorjs.com/). Set `NEXT_PUBLIC_API_BASE` to the deployed site so the app can reach the Hall of Fame.
+- **Names and artwork.** Pokémon names and pictures belong to Nintendo, Game Freak and The Pokémon Company. That's fine for a personal or fan project, but the Play Store and App Store usually reject apps that use them without a license.

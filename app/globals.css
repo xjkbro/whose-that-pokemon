@@ -1,26 +1,175 @@
 @import "tailwindcss";
 
 :root {
-  --background: #ffffff;
-  --foreground: #171717;
+  --show-red: #ef4a23;
+  --show-streak: #ff8240;
+  --show-deep: #d3351a;
+  --burst-blue: #2f7de1;
+  --burst-sky: #8cc6ff;
+  --title-yellow: #ffcb05;
+  --title-blue: #1f4fa8;
+  --ink: #18203a;
+  --good: #2fb35a;
+  --bad: #d7263d;
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-display: var(--font-lilita);
+  --font-sans: var(--font-fredoka);
+  --color-ink: var(--ink);
+  --color-title-yellow: var(--title-yellow);
+  --color-title-blue: var(--title-blue);
+  --color-good: var(--good);
+  --color-bad: var(--bad);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html,
+body {
+  height: 100%;
+  overscroll-behavior: none;
+  overflow-x: clip;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--show-red);
+  color: var(--ink);
+  font-family: var(--font-fredoka), system-ui, sans-serif;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+  user-select: none;
+}
+
+input {
+  user-select: text;
+}
+
+@layer components {
+  /* Big yellow lettering with a thick blue outline, like the title card on the show.
+     The outline is a separate layer behind the letters (see ShowText), because
+     paint-order is ignored on animated text in some browsers. */
+  .show-type {
+    position: relative;
+    display: inline-block;
+    font-family: var(--font-lilita), system-ui, sans-serif;
+    color: var(--title-yellow);
+    letter-spacing: 0.01em;
+    line-height: 1;
+  }
+  .show-type-outline {
+    position: absolute;
+    inset: 0;
+    color: var(--title-blue);
+    -webkit-text-stroke: 0.16em var(--title-blue);
+    text-shadow: 0 0.1em 0 var(--title-blue);
+  }
+  .show-type-fill {
+    position: relative;
+  }
+
+  /* Chunky "sticker" buttons. In a layer so Tailwind utilities can override them. */
+  .sticker {
+    background: #fff;
+    color: var(--ink);
+    border: 3px solid var(--ink);
+    border-radius: 1.1rem;
+    box-shadow: 0 5px 0 var(--ink);
+    transition:
+      transform 80ms ease-out,
+      box-shadow 80ms ease-out,
+      background-color 150ms;
+  }
+  .sticker:active:not(:disabled) {
+    transform: translateY(4px);
+    box-shadow: 0 1px 0 var(--ink);
+  }
+  .sticker:focus-visible {
+    outline: 4px solid var(--title-yellow);
+    outline-offset: 3px;
+  }
+  .sticker[aria-pressed="true"] {
+    background: var(--title-yellow);
+  }
+}
+
+.silhouette {
+  filter: brightness(0);
+  transition: filter 450ms ease-out;
+}
+.silhouette.revealed {
+  filter: brightness(1) drop-shadow(0 6px 0 rgb(24 32 58 / 0.25));
+}
+
+@keyframes burst-in {
+  from {
+    transform: scale(0.6) rotate(-20deg);
+    opacity: 0;
+  }
+}
+@keyframes burst-flash {
+  40% {
+    transform: scale(1.12);
+    filter: brightness(1.25);
+  }
+}
+@keyframes drift {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes pop-in {
+  from {
+    transform: scale(0.4) rotate(-6deg);
+    opacity: 0;
+  }
+  70% {
+    transform: scale(1.08) rotate(2deg);
+  }
+}
+@keyframes shake {
+  20%,
+  60% {
+    transform: translateX(-6px);
+  }
+  40%,
+  80% {
+    transform: translateX(6px);
+  }
+}
+@keyframes bob {
+  50% {
+    transform: translateY(-6px) rotate(4deg);
+  }
+}
+
+.burst-enter {
+  animation: burst-in 380ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.burst-spin {
+  animation: drift 90s linear infinite;
+}
+.burst-flash {
+  animation: burst-flash 500ms ease-out;
+}
+.pop-in {
+  animation: pop-in 420ms cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.shake {
+  animation: shake 360ms ease-in-out;
+}
+.bob {
+  animation: bob 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .burst-enter,
+  .burst-spin,
+  .burst-flash,
+  .pop-in,
+  .shake,
+  .bob {
+    animation: none;
+  }
+  .silhouette {
+    transition: none;
+  }
 }

@@ -1,0 +1,105 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { HallOfFameScreen } from "./HallOfFameScreen";
+import { HomeScreen } from "./HomeScreen";
+import { PlayScreen } from "./PlayScreen";
+import { ResultsScreen } from "./ResultsScreen";
+import { createRun, type Run } from "@/lib/game";
+import { buildPool } from "@/lib/pokedex";
+import { sounds, unlockAudio } from "@/lib/sound";
+import { loadBests, loadRun, loadSettings, recordBest, saveRun, saveSettings, type Settings } from "@/lib/storage";
+
+type Screen =
+  | { name: "home" }
+  | { name: "play"; run: Run }
+  | { name: "results"; run: Run; previousBest: number }
+  | { name: "hall-of-fame"; highlightId?: number };
+
+const SELECTION_KEY = "wtp:selection";
+
+/** Rendered only in the browser (see GameLoader), so it can read saved data straight away. */
+export default function GameApp() {
+  const [screen, setScreen] = useState<Screen>({ name: "home" });
+  const [settings, setSettings] = useState(loadSettings);
+  const [savedRun, setSavedRun] = useState(loadRun);
+  const [bests, setBests] = useState(loadBests);
+  const [selected, setSelected] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(SELECTION_KEY) ?? '["all"]');
+    } catch {
+      return ["all"];
+    }
+  });
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+    }
+  }, []);
+
+  const updateSettings = (s: Settings) => {
+    setSettings(s);
+    saveSettings(s);
+  };
+
+  const updateSelection = (keys: string[]) => {
+    setSelected(keys);
+    localStorage.setItem(SELECTION_KEY, JSON.stringify(keys));
+  };
+
+  const startNew = (keys: string[]) => {
+    unlockAudio();
+    const run = createRun(buildPool(keys), settings.timerSeconds);
+    saveRun(run);
+    setSavedRun(null);
+    setScreen({ name: "play", run });
+  };
+
+  const finish = (run: Run) => {
+    const previousBest = recordBest(run.poolKey, run.correct);
+    setBests(loadBests());
+    if (run.status === "won" && settings.sound) sounds.win();
+    setScreen({ name: "results", run, previousBest });
+  };
+
+  const goHome = () => {
+    setSavedRun(loadRun());
+    setScreen({ name: "home" });
+  };
+
+  switch (screen.name) {
+    case "play":
+      return <PlayScreen initialRun={screen.run} settings={settings} onFinish={finish} onQuit={goHome} />;
+    case "results":
+      return (
+        <ResultsScreen
+          run={screen.run}
+          previousBest={screen.previousBest}
+          onPlayAgain={() => startNew(screen.run.poolKey.split("+"))}
+          onMenu={goHome}
+          onHallOfFame={(highlightId) => setScreen({ name: "hall-of-fame", highlightId })}
+        />
+      );
+    case "hall-of-fame":
+      return <HallOfFameScreen highlightId={screen.highlightId} onBack={goHome} />;
+    default:
+      return (
+        <HomeScreen
+          settings={settings}
+          onSettings={updateSettings}
+          selected={selected}
+          onSelect={updateSelection}
+          savedRun={savedRun}
+          bests={bests}
+          onPlay={() => startNew(selected)}
+          onContinue={() => {
+            if (!savedRun) return;
+            unlockAudio();
+            setScreen({ name: "play", run: savedRun });
+          }}
+          onHallOfFame={() => setScreen({ name: "hall-of-fame" })}
+        />
+      );
+  }
+}
