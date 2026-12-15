@@ -6,6 +6,10 @@ A guessing game for kids. A Pokémon's silhouette appears on a burst like the on
 - Every answer reveals the Pokémon and says its name out loud, so kids learn how to say it.
 - Choose any mix of: all 1025, Gen 1–9, Starters, Legendary, Mythical, Mega, Gigantamax.
 - Guess your way through all 1025 (with tries left) to add a nickname to the Hall of Fame.
+- **Lifelines** (on by default): Type, Gen, ABC (first letter) and Cry. Each can be used once per game.
+- **Show Pokémon** (off by default): an easier mode that shows the Pokémon in colour, so only the name is guessed. These games don't count for the Hall of Fame.
+- After a right answer, the **Shiny** button switches to the shiny colours (and stops the game moving on until Next is tapped).
+- **Pokédex**: every Pokémon guessed right is registered on this device. Open it from the menu to see each one with its type, region, cry, name and shiny form.
 - Games save automatically and pause when the app goes to the background, so a long run can be finished later.
 - Installable from the browser to the home screen (PWA) on Android and iOS.
 
@@ -20,15 +24,16 @@ npm run dev        # http://localhost:3000
 
 | Path | What it does |
 | --- | --- |
-| `lib/pokedex.json` | Every Pokémon the game uses (names, generation, legendary/mythical, Mega and Gigantamax forms). Built from PokeAPI by `npm run pokedex`. Rerun it when new Pokémon come out. |
+| `lib/pokedex.json` | Every Pokémon the game uses (names, generation, legendary/mythical, Mega and Gigantamax forms). Built from PokeAPI by `npm run pokedex`. Rerun it when new Pokémon come out, then `npm run cries`. |
 | `lib/pokedex.ts` | The selectable sets (generations, starters...) and picture URLs. |
-| `lib/game.ts` | Game rules: shuffling, the four choices, tries, winning and losing. No React in here. |
+| `lib/game.ts` | Game rules: shuffling, the four choices, tries, lifelines, winning and losing. No React in here. |
 | `components/` | The screens: home, play, results, Hall of Fame, plus the drawn backdrop and burst. |
 | `app/api/hall-of-fame` | Hall of Fame API. Names are checked in `lib/leaderboard.ts`. |
 | `lib/leaderboard-store.ts` | Saves the Hall of Fame in SQLite at `$DATA_DIR/whosethat.db` (default `.data/`). |
 | `bin/hof` | Hall of Fame admin command (see below). |
 | `lib/music.ts`, `lib/voice.ts` | Background music, and the spoken names (recorded clips or device voice). |
 | `scripts/build-voices.mjs` | Records the name clips (see below). |
+| `scripts/build-cries.mjs` | Downloads every Pokémon's cry from PokeAPI's cries repository into `public/cries/` as small MP3s (needs ffmpeg). Skips ones already there; `--force` redoes them. |
 | `components/Sprite.tsx` | Pokémon pictures, served through Next's image optimizer. |
 | `public/sw.js`, `lib/offline.ts` | Service worker and the background download for offline play. |
 
@@ -38,9 +43,9 @@ The game never calls PokeAPI while people play: all Pokémon data is in `lib/pok
 
 ## Offline play
 
-When the game is opened from its home-screen icon, `lib/offline.ts` quietly saves everything it needs into the browser's storage: the app, all 1,151 pictures and all voice clips (about 34 MB, roughly a minute on good Wi-Fi). It starts a few seconds after launch, pauses while offline, skips devices in data-saver mode, and fills in anything missing on each launch. The home screen shows "Saving for offline play: N%" and then "Ready to play offline". In a normal browser tab nothing is downloaded beyond what's played.
+When the game is opened from its home-screen icon, `lib/offline.ts` quietly saves everything it needs into the browser's storage: the app, all 1,151 pictures, all voice clips and all 1,025 cries (about 42 MB, roughly a minute on good Wi-Fi). It starts a few seconds after launch, pauses while offline, skips devices in data-saver mode, and fills in anything missing on each launch. The home screen shows "Saving for offline play: N%" and then "Ready to play offline". In a normal browser tab nothing is downloaded beyond what's played.
 
-Offline, everything works except the Hall of Fame. If a picture can't load, the player can skip that Pokémon; it comes back at the end of the game.
+Offline, everything works except the Hall of Fame and shiny pictures (those aren't saved ahead, to keep the download small; shinies already seen still work, and for others the Shiny button simply goes away). If a picture can't load, the player can skip that Pokémon; it comes back at the end of the game.
 
 Each Pokémon has exactly one picture URL (`deviceSizes: [640]` in `next.config.ts`, see `lib/sprites.ts`); keep it that way, or saved pictures won't match. Cache names are shared between `public/sw.js` and `lib/offline.ts`.
 

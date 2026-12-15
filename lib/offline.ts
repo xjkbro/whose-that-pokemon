@@ -1,15 +1,16 @@
 // Saves everything the game needs to play offline: the app itself, every Pokémon picture
-// and every voice clip (about 30 MB). Runs quietly in the background, only when the game
+// every voice clip and every cry (about 45 MB). Runs quietly in the background, only when the game
 // was opened from its home-screen icon. Each launch fills in whatever is still missing,
 // so an interrupted download (or one the device partly cleared) finishes next time.
 
-import { POKEDEX } from "./pokedex";
+import { POKEDEX, cryUrl } from "./pokedex";
 import { spriteUrl } from "./sprites";
 
 // Keep in sync with public/sw.js.
 const SHELL_CACHE = "shell";
 const SPRITE_CACHE = "sprites-v2";
 const VOICE_CACHE = "voice";
+const CRY_CACHE = "cries";
 
 const PARALLEL = 4;
 
@@ -69,6 +70,10 @@ function spriteJobs(): Job[] {
   return POKEDEX.map((p) => ({ cache: SPRITE_CACHE, url: absolute(spriteUrl(p.id)), headers }));
 }
 
+function cryJobs(): Job[] {
+  return POKEDEX.filter((p) => p.kind === "species").map((p) => ({ cache: CRY_CACHE, url: absolute(cryUrl(p)) }));
+}
+
 function waitUntilOnline(signal: AbortSignal) {
   return new Promise<void>((resolve) => {
     if (navigator.onLine || signal.aborted) return resolve();
@@ -90,9 +95,9 @@ export async function saveForOffline(onProgress: (p: OfflineProgress) => void, s
   // Ask the browser not to clear these files when the device is low on space.
   void navigator.storage?.persist?.();
 
-  const jobs = [...shellJobs(), ...(await voiceJobs()), ...spriteJobs()];
+  const jobs = [...shellJobs(), ...(await voiceJobs()), ...cryJobs(), ...spriteJobs()];
   const have = new Map<string, Set<string>>();
-  for (const name of [SHELL_CACHE, SPRITE_CACHE, VOICE_CACHE]) {
+  for (const name of [SHELL_CACHE, SPRITE_CACHE, VOICE_CACHE, CRY_CACHE]) {
     have.set(name, new Set((await (await caches.open(name)).keys()).map((r) => r.url)));
   }
   const missing = jobs.filter((j) => !have.get(j.cache)!.has(j.url));

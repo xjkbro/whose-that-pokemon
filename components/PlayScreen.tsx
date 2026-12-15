@@ -3,14 +3,33 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioToggles } from "./AudioToggles";
 import { Burst, PokeBall, ShowText } from "./art";
-import { LIVES, advance, answer, currentAnswer, skip, type Run } from "@/lib/game";
+import {
+  LIFELINES,
+  LIVES,
+  advance,
+  answer,
+  currentAnswer,
+  skip,
+  spendLifeline,
+  type Lifeline,
+  type Run,
+} from "@/lib/game";
 import { Sprite, preloadSprite } from "./Sprite";
-import { getPokemon } from "@/lib/pokedex";
+import { TypeBadge } from "./TypeBadge";
+import { REGION_NAMES, baseName, cryUrl, getPokemon, type Pokemon } from "@/lib/pokedex";
 import { sounds } from "@/lib/sound";
-import { prepareClip, sayPokemon } from "@/lib/voice";
-import { saveRun, type Settings } from "@/lib/storage";
+import { playCry, prepareClip, sayPokemon } from "@/lib/voice";
+import { registerPokemon, saveRun, type Settings } from "@/lib/storage";
 
-const REVEAL_MS = { correct: 1800, wrong: 3200 };
+const REVEAL_MS = { correct: 2500, wrong: 3200 };
+
+const LIFELINE_LABELS: Record<Lifeline, string> = { type: "Type", gen: "Gen", letter: "ABC", cry: "Cry" };
+const LIFELINE_NAMES: Record<Lifeline, string> = {
+  type: "Type hint",
+  gen: "Generation hint",
+  letter: "First letter hint",
+  cry: "Cry hint",
+};
 
 interface Props {
   initialRun: Run;
@@ -23,6 +42,8 @@ interface Props {
 export function PlayScreen({ initialRun, settings, onSettings, onFinish, onQuit }: Props) {
   const [run, setRun] = useState(initialRun);
   const [paused, setPaused] = useState(false);
+  // The Pokémon that was just added to the Pokédex for the first time, for the "New!" badge.
+  const [newEntryId, setNewEntryId] = useState<number | null>(null);
 
   // Time on screen, for the Hall of Fame. Counted while the game is visible and not paused.
   const activeSince = useRef<number | null>(null);
@@ -56,11 +77,17 @@ export function PlayScreen({ initialRun, settings, onSettings, onFinish, onQuit 
   const handleAnswer = useCallback(
     (choice: number | null) => {
       if (run.answered || run.status !== "playing") return;
-      const next = answer(withPlayTime(run), choice);
+      let next = answer(withPlayTime(run), choice);
       if (!next.answered) return;
+      const id = currentAnswer(next);
+      const { correct } = next.answered;
+      if (correct && registerPokemon(id)) {
+        next = { ...next, newEntries: (next.newEntries ?? 0) + 1 };
+        setNewEntryId(id);
+      }
       setRun(next);
       saveRun(next);
-      if (settings.sound) (next.answered.correct ? sounds.correct : sounds.wrong)();
+      if (settings.sound) (correct ? sounds.correct : sounds.wrong)();
       if (settings.voice) void sayPokemon(currentAnswer(next), getPokemon(currentAnswer(next)).name);
     },
     [run, settings, withPlayTime],
@@ -76,6 +103,17 @@ export function PlayScreen({ initialRun, settings, onSettings, onFinish, onQuit 
     setRun(next);
     saveRun(next);
   }, [run, onFinish, withPlayTime]);
+
+  const handleLifeline = useCallback(
+    (kind: Lifeline) => {
+      const next = spendLifeline(run, kind);
+      if (next === run) return;
+      setRun(next);
+      saveRun(next);
+      if (kind === "cry") void playCry(cryUrl(getPokemon(currentAnswer(run))));
+    },
+    [run],
+  );
 
   const handleSkip = useCallback(() => {
     const next = skip(run);
@@ -126,6 +164,8 @@ export function PlayScreen({ initialRun, settings, onSettings, onFinish, onQuit 
         onAnswer={handleAnswer}
         onNext={handleNext}
         onSkip={handleSkip}
+        onLifeline={handleLifeline}
+        isNewEntry={newEntryId === currentAnswer(run)}
       />
 
       {paused && (
@@ -155,24 +195,32 @@ interface RoundProps {
   run: Run;
   settings: Settings;
   paused: boolean;
+  isNewEntry: boolean;
   onAnswer: (choice: number | null) => void;
   onNext: () => void;
   onSkip: () => void;
+  onLifeline: (kind: Lifeline) => void;
 }
 
 /** One Pokémon to guess. Remounted for every new Pokémon, which resets the timer and image. */
-function Round({ run, settings, paused, onAnswer, onNext, onSkip }: RoundProps) {
+function Round({ run, settings, paused, isNewEntry, onAnswer, onNext, onSkip, onLifeline }: RoundProps) {
   const targetId = currentAnswer(run);
   const target = getPokemon(targetId);
   const revealed = run.answered !== null;
+  const correct = !!run.answered?.correct;
   // Picture attempts: 0 = artwork, 1 = smaller backup sprite, then each "Try again" adds one.
   const [attempt, setAttempt] = useState(0);
   const [loadState, setLoadState] = useState<"loading" | "ready" | "failed">("loading");
   const [msLeft, setMsLeft] = useState(run.timerSeconds * 1000);
+  const [shiny, setShiny] = useState(false);
+  const [shinyMissing, setShinyMissing] = useState(false);
+  // Once the player plays with the revealed Pokémon, wait for them to tap Next.
+  const [stay, setStay] = useState(false);
 
   const guessing = loadState === "ready" && !revealed;
+  const hints = run.lifelines?.shown ?? [];
 
-  // Countdown. Runs only while the player can see the silhouette.
+  // Countdown. Runs only while the player can see the Pokémon.
   useEffect(() => {
     if (!guessing || paused) return;
     let last = performance.now();
@@ -195,26 +243,31 @@ function Round({ run, settings, paused, onAnswer, onNext, onSkip }: RoundProps) 
 
   // Move on by itself after the reveal; the Next button skips the wait.
   useEffect(() => {
-    if (!revealed || paused) return;
-    const id = setTimeout(onNext, run.answered?.correct ? REVEAL_MS.correct : REVEAL_MS.wrong);
+    if (!revealed || paused || stay) return;
+    const id = setTimeout(onNext, correct ? REVEAL_MS.correct : REVEAL_MS.wrong);
     return () => clearTimeout(id);
-  }, [revealed, paused, onNext, run.answered]);
+  }, [revealed, paused, stay, correct, onNext]);
 
   // Load this Pokémon's name clip now, so it plays the moment it's revealed.
   useEffect(() => {
     if (settings.voice) void prepareClip(targetId);
   }, [settings.voice, targetId]);
 
-  // Warm up the next Pokémon's picture so it shows up instantly.
+  // Warm up the next Pokémon's picture so it shows up instantly, and the shiny one after a right answer.
   useEffect(() => {
     const nextId = run.order[run.index + 1];
-    if (loadState === "ready" && nextId) {
-      preloadSprite(nextId);
-    }
+    if (loadState === "ready" && nextId) preloadSprite(nextId);
   }, [loadState, run.order, run.index]);
+  useEffect(() => {
+    if (correct) preloadSprite(targetId, true);
+  }, [correct, targetId]);
 
   const onImgError = () => {
-    if (attempt === 0) setAttempt(1);
+    if (shiny) {
+      // No shiny picture for this one (or offline): go back to the normal one.
+      setShiny(false);
+      setShinyMissing(true);
+    } else if (attempt === 0) setAttempt(1);
     else setLoadState("failed");
   };
 
@@ -227,6 +280,7 @@ function Round({ run, settings, paused, onAnswer, onNext, onSkip }: RoundProps) 
   const timedOut = revealed && run.answered?.choice === null;
   const seconds = Math.ceil(msLeft / 1000);
   const fraction = msLeft / (run.timerSeconds * 1000);
+  const visible = revealed || !!run.showPokemon;
 
   return (
     <main className="flex min-h-0 flex-1 flex-col gap-3 pt-2 landscape:flex-row landscape:items-center landscape:gap-6">
@@ -236,15 +290,16 @@ function Round({ run, settings, paused, onAnswer, onNext, onSkip }: RoundProps) 
         />
         {loadState !== "failed" && (
           <Sprite
-            key={attempt}
+            key={`${attempt}-${shiny}`}
             id={targetId}
-            fallback={attempt === 1}
+            shiny={shiny}
+            fallback={attempt === 1 && !shiny}
             priority
-            alt={revealed ? target.name : "Mystery Pokémon"}
+            alt={revealed ? `${shiny ? "Shiny " : ""}${target.name}` : "Mystery Pokémon"}
             onLoad={() => setLoadState("ready")}
             onError={onImgError}
             className={`silhouette relative aspect-square w-[min(68%,48dvh)] object-contain landscape:w-[min(70%,62dvh)] ${
-              revealed ? "revealed" : ""
+              visible ? "revealed" : ""
             } ${loadState === "loading" ? "opacity-0" : ""}`}
           />
         )}
@@ -270,12 +325,41 @@ function Round({ run, settings, paused, onAnswer, onNext, onSkip }: RoundProps) 
           </div>
         )}
 
+        {hints.length > 0 && !revealed && (
+          <ul className="absolute top-0 left-0 flex max-w-[65%] flex-col items-start gap-2">
+            {hints.map((kind) => (
+              <li key={kind} className="sticker pop-in px-3 py-1.5 text-lg font-semibold shadow-[0_3px_0_var(--ink)]">
+                <Hint kind={kind} p={target} />
+              </li>
+            ))}
+          </ul>
+        )}
+
         {!revealed && loadState === "ready" && (
           <TimerRing seconds={seconds} fraction={fraction} className="absolute top-0 right-0 size-16 sm:size-20" />
         )}
 
+        {correct && !shinyMissing && loadState === "ready" && (
+          <button
+            className="sticker pop-in absolute top-0 left-0 flex items-center gap-1.5 px-3 py-2 text-lg font-bold"
+            aria-pressed={shiny}
+            onClick={() => {
+              setShiny((v) => !v);
+              setStay(true);
+            }}
+          >
+            <Sparkle className="size-5" />
+            Shiny
+          </button>
+        )}
+
         {revealed && (
-          <div className="pop-in absolute bottom-0 left-1/2 w-max max-w-full -translate-x-1/2 text-center">
+          <div className="pop-in absolute bottom-0 left-1/2 flex w-max max-w-full -translate-x-1/2 flex-col items-center text-center">
+            {isNewEntry && (
+              <p className="sticker mb-2 rotate-[-3deg] bg-good px-3 py-1 text-base font-bold text-white">
+                New in your Pokédex!
+              </p>
+            )}
             {timedOut && <p className="text-2xl font-bold text-white drop-shadow-[0_2px_0_var(--ink)]">Time&apos;s up!</p>}
             <p className="show-type text-[clamp(2.2rem,9vw,4.5rem)]">
               <ShowText>It&apos;s {target.name}!</ShowText>
@@ -285,9 +369,31 @@ function Round({ run, settings, paused, onAnswer, onNext, onSkip }: RoundProps) 
       </section>
 
       <section className="flex shrink-0 flex-col gap-3 landscape:w-[42%] landscape:max-w-xl">
-        <p className="show-type bob hidden self-center text-[6rem] landscape:block" aria-hidden>
-          <ShowText>?</ShowText>
-        </p>
+        {!run.lifelines && (
+          <p className="show-type bob hidden self-center text-[6rem] landscape:block" aria-hidden>
+            <ShowText>?</ShowText>
+          </p>
+        )}
+        {run.lifelines && (
+          <div className="grid grid-cols-4 gap-2">
+            {LIFELINES.map((kind) => {
+              const used = run.lifelines!.used.includes(kind);
+              const shownNow = hints.includes(kind);
+              return (
+                <button
+                  key={kind}
+                  className={`sticker h-12 text-lg font-bold ${used && !shownNow ? "line-through opacity-40" : ""}`}
+                  aria-label={`${LIFELINE_NAMES[kind]}${used ? ", used" : ", one use per game"}`}
+                  aria-pressed={shownNow}
+                  disabled={!guessing || paused || (used && !(kind === "cry" && shownNow))}
+                  onClick={() => (kind === "cry" && shownNow ? playCry(cryUrl(target)) : onLifeline(kind))}
+                >
+                  {LIFELINE_LABELS[kind]}
+                </button>
+              );
+            })}
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-3 landscape:grid-cols-1">
           {run.options.map((id) => {
             const p = getPokemon(id);
@@ -317,6 +423,53 @@ function Round({ run, settings, paused, onAnswer, onNext, onSkip }: RoundProps) 
         </div>
       </section>
     </main>
+  );
+}
+
+/** What a lifeline reveals about the Pokémon being guessed. */
+function Hint({ kind, p }: { kind: Lifeline; p: Pokemon }) {
+  switch (kind) {
+    case "type":
+      return (
+        <span className="flex flex-wrap items-center gap-1.5">
+          {p.types.map((t) => (
+            <TypeBadge key={t} type={t} />
+          ))}
+        </span>
+      );
+    case "gen":
+      return (
+        <span>
+          Gen {p.gen}, {REGION_NAMES[p.gen - 1]}
+        </span>
+      );
+    case "letter": {
+      const prefix = p.name.slice(0, p.name.length - baseName(p).length);
+      return (
+        <span>
+          Starts with {prefix}
+          <strong className="text-2xl">{baseName(p)[0]}</strong>…
+        </span>
+      );
+    }
+    case "cry":
+      return (
+        <button className="flex items-center gap-1.5" onClick={() => playCry(cryUrl(p))}>
+          <svg viewBox="0 0 20 20" className="size-5" aria-hidden>
+            <path d="M3 8h3l4-4v12l-4-4H3z" fill="currentColor" />
+            <path d="M13 6.5a5 5 0 0 1 0 7M15.5 4a8.5 8.5 0 0 1 0 12" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" />
+          </svg>
+          Play cry again
+        </button>
+      );
+  }
+}
+
+function Sparkle({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} aria-hidden>
+      <path d="M10 1l2.2 6.8L19 10l-6.8 2.2L10 19l-2.2-6.8L1 10l6.8-2.2z" fill="var(--title-yellow)" stroke="var(--ink)" strokeWidth="1.5" strokeLinejoin="round" />
+    </svg>
   );
 }
 

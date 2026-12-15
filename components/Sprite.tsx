@@ -1,5 +1,5 @@
 import Image from "next/image";
-import { artworkUrl, fallbackSpriteUrl } from "@/lib/pokedex";
+import { artworkUrl, fallbackSpriteUrl, shinyArtworkUrl } from "@/lib/pokedex";
 import { SPRITE_SIZE, spriteUrl } from "@/lib/sprites";
 
 // Pictures go through Next's image optimizer, so GitHub is asked for each one only once
@@ -10,15 +10,16 @@ interface SpriteProps {
   alt: string;
   className?: string;
   fallback?: boolean;
+  shiny?: boolean;
   priority?: boolean;
   onLoad?: () => void;
   onError?: () => void;
 }
 
-export function Sprite({ id, alt, className, fallback, priority, onLoad, onError }: SpriteProps) {
+export function Sprite({ id, alt, className, fallback, shiny, priority, onLoad, onError }: SpriteProps) {
   return (
     <Image
-      src={fallback ? fallbackSpriteUrl(id) : artworkUrl(id)}
+      src={fallback ? fallbackSpriteUrl(id) : shiny ? shinyArtworkUrl(id) : artworkUrl(id)}
       alt={alt}
       width={SPRITE_SIZE}
       height={SPRITE_SIZE}
@@ -32,6 +33,6 @@ export function Sprite({ id, alt, className, fallback, priority, onLoad, onError
 }
 
 /** Start downloading a picture before it is shown. */
-export function preloadSprite(id: number) {
-  new window.Image().src = spriteUrl(id);
+export function preloadSprite(id: number, shiny = false) {
+  new window.Image().src = spriteUrl(id, shiny);
 }

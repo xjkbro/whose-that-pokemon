@@ -37,9 +37,19 @@ export function ResultsScreen({ run, previousBest, onPlayAgain, onMenu, onHallOf
         <p className="text-lg font-medium">Longest streak: {run.bestStreak}</p>
         {newBest && <p className="text-xl font-bold text-good">New best score!</p>}
         {won && <p className="text-lg font-medium">Time played: {formatDuration(run.playMs)}</p>}
+        {(run.newEntries ?? 0) > 0 && (
+          <p className="text-lg font-bold text-good">
+            {run.newEntries} new in your Pokédex
+          </p>
+        )}
       </section>
 
       {isHallOfFameRun(run) && <HallOfFameForm run={run} onDone={onHallOfFame} />}
+      {won && run.poolKey === "all" && run.showPokemon && (
+        <p className="sticker p-5 text-center text-lg font-semibold">
+          Amazing! Play all {total} again with Show Pokémon off to join the Hall of Fame.
+        </p>
+      )}
 
       {run.missed.length > 0 && (
         <section className="sticker p-5">

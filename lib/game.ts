@@ -6,6 +6,17 @@ export type TimerSeconds = (typeof TIMER_CHOICES)[number];
 
 export type RunStatus = "playing" | "won" | "lost";
 
+/** One-time helps, like the lifelines on a quiz show. Each can be used once per game. */
+export const LIFELINES = ["type", "gen", "letter", "cry"] as const;
+export type Lifeline = (typeof LIFELINES)[number];
+
+export interface RunOptions {
+  timerSeconds: TimerSeconds;
+  /** Easy mode: the Pokémon is shown in colour instead of as a silhouette. */
+  showPokemon: boolean;
+  lifelines: boolean;
+}
+
 /** Everything needed to save and resume a game. */
 export interface Run {
   id: string;
@@ -27,6 +38,12 @@ export interface Run {
   status: RunStatus;
   /** Set once the current Pokémon has been answered (or timed out). */
   answered: { choice: number | null; correct: boolean } | null;
+  // Added later, so older saved games may not have these.
+  showPokemon?: boolean;
+  /** Lifelines in this game, or null when they're turned off. */
+  lifelines?: { used: Lifeline[]; shown: Lifeline[] } | null;
+  /** How many Pokémon this game added to the player's Pokédex. */
+  newEntries?: number;
 }
 
 export type Rng = () => number;
@@ -63,7 +80,7 @@ export function makeOptions(answer: number, pool: number[], rng: Rng = Math.rand
   return shuffle([answer, ...picks], rng);
 }
 
-export function createRun(pool: Pool, timerSeconds: TimerSeconds, rng: Rng = Math.random): Run {
+export function createRun(pool: Pool, opts: RunOptions, rng: Rng = Math.random): Run {
   const order = shuffle(pool.ids, rng);
   return {
     id: `${Date.now().toString(36)}-${Math.floor(rng() * 1e9).toString(36)}`,
@@ -77,7 +94,10 @@ export function createRun(pool: Pool, timerSeconds: TimerSeconds, rng: Rng = Mat
     streak: 0,
     bestStreak: 0,
     missed: [],
-    timerSeconds,
+    timerSeconds: opts.timerSeconds,
+    showPokemon: opts.showPokemon,
+    lifelines: opts.lifelines ? { used: [], shown: [] } : null,
+    newEntries: 0,
     playMs: 0,
     status: "playing",
     answered: null,
@@ -124,6 +144,7 @@ export function advance(run: Run, rng: Rng = Math.random): Run {
     index,
     options: makeOptions(run.order[index], run.order, rng),
     answered: null,
+    lifelines: run.lifelines ? { ...run.lifelines, shown: [] } : run.lifelines,
   };
 }
 
@@ -136,9 +157,26 @@ export function skip(run: Run, rng: Rng = Math.random): Run {
   const order = [...run.order];
   const [current] = order.splice(run.index, 1);
   order.push(current);
-  return { ...run, order, options: makeOptions(order[run.index], order, rng) };
+  return {
+    ...run,
+    order,
+    options: makeOptions(order[run.index], order, rng),
+    lifelines: run.lifelines ? { ...run.lifelines, shown: [] } : run.lifelines,
+  };
+}
+
+export function canUseLifeline(run: Run, kind: Lifeline) {
+  return !!run.lifelines && !run.lifelines.used.includes(kind) && !run.answered && run.status === "playing";
+}
+
+/** Spend a lifeline on the current Pokémon. */
+export function spendLifeline(run: Run, kind: Lifeline): Run {
+  if (!canUseLifeline(run, kind)) return run;
+  const { used, shown } = run.lifelines!;
+  return { ...run, lifelines: { used: [...used, kind], shown: [...shown, kind] } };
 }
 
 export function isHallOfFameRun(run: Run) {
-  return run.poolKey === "all" && run.status === "won";
+  // Guessing from the full-colour picture is easier, so only hidden-Pokémon games count.
+  return run.poolKey === "all" && run.status === "won" && !run.showPokemon;
 }

@@ -107,3 +107,34 @@ function speak(text: string) {
   speechSynthesis.speak(u);
   duckMusic(1.6);
 }
+
+// ---- Pokémon cries (the Cry lifeline and the Pokédex) ----
+
+const cries = new Map<string, Promise<AudioBuffer | null>>();
+
+async function fetchCry(url: string): Promise<AudioBuffer | null> {
+  const a = getAudio();
+  if (!a) return null;
+  try {
+    const res = await fetch(url);
+    if (!res.ok) return null;
+    return await a.ctx.decodeAudioData(await res.arrayBuffer());
+  } catch {
+    return null;
+  }
+}
+
+/** Plays a cry from /cries (see `npm run cries`). Returns false if it couldn't be played. */
+export async function playCry(url: string) {
+  if (!cries.has(url)) {
+    cries.set(url, fetchCry(url));
+    if (cries.size > KEEP) cries.delete(cries.keys().next().value!);
+  }
+  const buf = await cries.get(url)!;
+  if (!buf) {
+    cries.delete(url);
+    return false;
+  }
+  playBuffer(buf);
+  return true;
+}

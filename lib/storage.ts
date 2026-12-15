@@ -5,15 +5,19 @@ export interface Settings {
   sound: boolean;
   music: boolean;
   voice: boolean;
+  /** Easy mode: show the Pokémon instead of its silhouette. */
+  showPokemon: boolean;
+  lifelines: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { timerSeconds: 15, sound: true, music: true, voice: true };
+export const DEFAULT_SETTINGS: Settings = { timerSeconds: 15, sound: true, music: true, voice: true, showPokemon: false, lifelines: true };
 
 const KEYS = {
   settings: "wtp:settings",
   run: "wtp:run",
   best: "wtp:best",
   submitted: "wtp:submitted",
+  pokedex: "wtp:pokedex",
 };
 
 function read<T>(key: string, fallback: T): T {
@@ -55,3 +59,15 @@ export function recordBest(poolKey: string, correct: number) {
 /** Runs already added to the Hall of Fame, so a run can't be added twice. */
 export const wasSubmitted = (runId: string) => read<string[]>(KEYS.submitted, []).includes(runId);
 export const markSubmitted = (runId: string) => write(KEYS.submitted, [...read<string[]>(KEYS.submitted, []), runId]);
+
+/** Pokémon the player has guessed right at least once, in any game. */
+export const loadPokedex = () => new Set(read<number[]>(KEYS.pokedex, []));
+
+/** Adds a Pokémon to the Pokédex. Returns true if it's a new entry. */
+export function registerPokemon(id: number) {
+  const dex = loadPokedex();
+  if (dex.has(id)) return false;
+  dex.add(id);
+  write(KEYS.pokedex, [...dex]);
+  return true;
+}

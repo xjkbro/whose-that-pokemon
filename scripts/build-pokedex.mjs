@@ -109,6 +109,21 @@ async function main() {
     (await exists(ARTWORK(f.id))) ? f : (console.warn(`skip ${f.name}: no artwork`), null),
   );
 
+  // Types come from PokeAPI's 18 type lists, which cover every Pokémon and form in one go.
+  const typeList = await getJson(`${API}/type?limit=100`);
+  const typesById = new Map();
+  for (const t of typeList.results) {
+    const type = await getJson(t.url);
+    for (const { pokemon, slot } of type.pokemon) {
+      const id = idFromUrl(pokemon.url);
+      if (!typesById.has(id)) typesById.set(id, []);
+      typesById.get(id).push({ slot, name: type.name });
+    }
+  }
+  const typesOf = (id) =>
+    (typesById.get(id) ?? []).sort((a, b) => a.slot - b.slot).map((t) => t.name);
+  for (const entry of [...species, ...withArt.filter(Boolean)]) entry.types = typesOf(entry.id);
+
   const pokedex = [
     // eslint-disable-next-line @typescript-eslint/no-unused-vars -- slug is only needed above
     ...species.map(({ slug, ...rest }) => rest),

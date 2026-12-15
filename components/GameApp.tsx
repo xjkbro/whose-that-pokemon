@@ -4,20 +4,22 @@ import { useEffect, useState } from "react";
 import { HallOfFameScreen } from "./HallOfFameScreen";
 import { HomeScreen } from "./HomeScreen";
 import { PlayScreen } from "./PlayScreen";
+import { PokedexScreen } from "./PokedexScreen";
 import { ResultsScreen } from "./ResultsScreen";
 import { createRun, type Run } from "@/lib/game";
 import { isInstalled, saveForOffline, type OfflineProgress } from "@/lib/offline";
-import { buildPool } from "@/lib/pokedex";
+import { buildPool, getPokemon } from "@/lib/pokedex";
 import { startMusic, stopMusic } from "@/lib/music";
 import { getAudio, setAudioActive, sounds, unlockAudio } from "@/lib/sound";
 import { sayIntro } from "@/lib/voice";
-import { loadBests, loadRun, loadSettings, recordBest, saveRun, saveSettings, type Settings } from "@/lib/storage";
+import { loadBests, loadPokedex, loadRun, loadSettings, recordBest, saveRun, saveSettings, type Settings } from "@/lib/storage";
 
 type Screen =
   | { name: "home" }
   | { name: "play"; run: Run }
   | { name: "results"; run: Run; previousBest: number }
-  | { name: "hall-of-fame"; highlightId?: number };
+  | { name: "hall-of-fame"; highlightId?: number }
+  | { name: "pokedex" };
 
 const SELECTION_KEY = "wtp:selection";
 
@@ -27,6 +29,7 @@ export default function GameApp() {
   const [settings, setSettings] = useState(loadSettings);
   const [savedRun, setSavedRun] = useState(loadRun);
   const [bests, setBests] = useState(loadBests);
+  const [pokedex, setPokedex] = useState(loadPokedex);
   const [offline, setOffline] = useState<OfflineProgress | null>(null);
   const [selected, setSelected] = useState<string[]>(() => {
     try {
@@ -89,7 +92,11 @@ export default function GameApp() {
   const startNew = (keys: string[]) => {
     unlockAudio();
     if (settings.voice) void sayIntro();
-    const run = createRun(buildPool(keys), settings.timerSeconds);
+    const run = createRun(buildPool(keys), {
+      timerSeconds: settings.timerSeconds,
+      showPokemon: settings.showPokemon,
+      lifelines: settings.lifelines,
+    });
     saveRun(run);
     setSavedRun(null);
     setScreen({ name: "play", run });
@@ -104,6 +111,7 @@ export default function GameApp() {
 
   const goHome = () => {
     setSavedRun(loadRun());
+    setPokedex(loadPokedex());
     setScreen({ name: "home" });
   };
 
@@ -128,6 +136,8 @@ export default function GameApp() {
           onHallOfFame={(highlightId) => setScreen({ name: "hall-of-fame", highlightId })}
         />
       );
+    case "pokedex":
+      return <PokedexScreen registered={pokedex} onBack={goHome} />;
     case "hall-of-fame":
       return <HallOfFameScreen highlightId={screen.highlightId} onBack={goHome} />;
     default:
@@ -147,6 +157,11 @@ export default function GameApp() {
           }}
           onHallOfFame={() => setScreen({ name: "hall-of-fame" })}
           offline={offline}
+          onPokedex={() => {
+            setPokedex(loadPokedex());
+            setScreen({ name: "pokedex" });
+          }}
+          registered={[...pokedex].filter((id) => getPokemon(id).kind === "species").length}
         />
       );
   }

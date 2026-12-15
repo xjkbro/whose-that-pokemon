@@ -2,10 +2,10 @@
 
 import { useState } from "react";
 import { Burst, ShowText } from "./art";
-import { AudioToggles } from "./AudioToggles";
+import { AudioToggles, GameToggles } from "./AudioToggles";
 import { Sprite } from "./Sprite";
 import { TIMER_CHOICES, type Run } from "@/lib/game";
-import { ALL_SET, GENERATION_SETS, SPECIAL_SETS, buildPool, type PokemonSet } from "@/lib/pokedex";
+import { ALL_SET, GENERATION_SETS, SPECIAL_SETS, SPECIES_TOTAL, buildPool, type PokemonSet } from "@/lib/pokedex";
 import type { OfflineProgress } from "@/lib/offline";
 import type { Settings } from "@/lib/storage";
 
@@ -19,13 +19,16 @@ interface Props {
   onPlay: () => void;
   onContinue: () => void;
   onHallOfFame: () => void;
+  onPokedex: () => void;
+  /** How many species are in the player's Pokédex. */
+  registered: number;
   offline: OfflineProgress | null;
 }
 
 const TEASER_IDS = [25, 6, 150, 133, 94, 448, 658, 778, 39, 143, 887, 1000];
 
 export function HomeScreen(props: Props) {
-  const { settings, onSettings, selected, onSelect, savedRun, bests, onPlay, onContinue, onHallOfFame, offline } = props;
+  const { settings, onSettings, selected, onSelect, savedRun, bests, onPlay, onContinue, onHallOfFame, onPokedex, registered, offline } = props;
   const [teaser] = useState(() => TEASER_IDS[Math.floor(Math.random() * TEASER_IDS.length)]);
   const pool = buildPool(selected);
   const allSelected = pool.key === "all";
@@ -71,7 +74,9 @@ export function HomeScreen(props: Props) {
         <div className="flex flex-col gap-3">
           <h2 className="font-display text-2xl">Which Pokémon?</h2>
           <SetChip set={ALL_SET} pressed={allSelected} onClick={() => toggle("all")} wide>
-            Guess them all to join the Hall of Fame
+            {settings.showPokemon
+              ? "Turn Show Pokémon off to join the Hall of Fame"
+              : "Guess them all to join the Hall of Fame"}
           </SetChip>
           <div className="grid grid-cols-3 gap-2">
             {GENERATION_SETS.map((s) => (
@@ -101,6 +106,7 @@ export function HomeScreen(props: Props) {
               </button>
             ))}
           </fieldset>
+          <GameToggles settings={settings} onSettings={onSettings} />
           <AudioToggles settings={settings} onSettings={onSettings} />
         </div>
 
@@ -108,9 +114,17 @@ export function HomeScreen(props: Props) {
           <button className="sticker bg-title-yellow flex-1 py-4 font-display text-3xl" onClick={onPlay}>
             Play {pool.ids.length} Pokémon
           </button>
-          <button className="sticker px-5 py-3 text-lg font-semibold" onClick={onHallOfFame}>
-            Hall of Fame
-          </button>
+          <div className="grid grid-cols-2 gap-3 sm:flex sm:flex-col">
+            <button className="sticker flex flex-col items-center px-5 py-2 leading-tight" onClick={onPokedex}>
+              <span className="text-lg font-semibold">Pokédex</span>
+              <span className="text-sm font-medium text-ink/70">
+                {registered} of {SPECIES_TOTAL}
+              </span>
+            </button>
+            <button className="sticker px-5 py-2 text-lg font-semibold" onClick={onHallOfFame}>
+              Hall of Fame
+            </button>
+          </div>
         </div>
         {best ? (
           <p className="-mt-2 text-center font-medium sm:text-left">

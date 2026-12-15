@@ -11,6 +11,8 @@ export interface Pokemon {
   mythical?: boolean;
   /** For Mega / Gigantamax forms: the species they come from. */
   of?: number;
+  /** Lowercase type names, primary first, e.g. ["fire", "flying"]. */
+  types: string[];
 }
 
 export const POKEDEX = data as Pokemon[];
@@ -27,6 +29,36 @@ export function artworkUrl(id: number) {
   return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/${id}.png`;
 }
 
+export function shinyArtworkUrl(id: number) {
+  return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/other/official-artwork/shiny/${id}.png`;
+}
+
+/** Cries are per species (made by `npm run cries`); forms use their species' cry. */
+export function cryUrl(p: Pokemon) {
+  return `/cries/${p.of ?? p.id}.mp3`;
+}
+
+/** National Pokédex number, e.g. "#025". Forms show their species' number. */
+export function dexNumber(p: Pokemon) {
+  return `#${String(p.of ?? p.id).padStart(3, "0")}`;
+}
+
+/** The name without "Mega " / "Gigantamax ", e.g. for the first-letter hint. */
+export function baseName(p: Pokemon) {
+  return p.name.replace(/^(Mega|Gigantamax) /, "");
+}
+
+export const REGION_NAMES = ["Kanto", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos", "Alola", "Galar", "Paldea"];
+
+export const TYPE_COLORS: Record<string, string> = {
+  normal: "#9fa19f", fire: "#e62829", water: "#2980ef", electric: "#fac000", grass: "#3fa129",
+  ice: "#3dcef3", fighting: "#ff8000", poison: "#9141cb", ground: "#915121", flying: "#81b9ef",
+  psychic: "#ef4179", bug: "#91a119", rock: "#afa981", ghost: "#704170", dragon: "#5060e1",
+  dark: "#624d4e", steel: "#60a1b8", fairy: "#ef70ef",
+};
+
+export const typeLabel = (t: string) => t[0].toUpperCase() + t.slice(1);
+
 /** Smaller sprite used if the artwork fails to load. */
 export function fallbackSpriteUrl(id: number) {
   return `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${id}.png`;
@@ -37,7 +69,6 @@ const STARTER_LINES = [1, 152, 252, 387, 495, 650, 722, 810, 906];
 const isStarter = (p: Pokemon) =>
   p.kind === "species" && STARTER_LINES.some((first) => p.id >= first && p.id < first + 9);
 
-const REGIONS = ["Kanto", "Johto", "Hoenn", "Sinnoh", "Unova", "Kalos", "Alola", "Galar", "Paldea"];
 
 export interface PokemonSet {
   key: string;
@@ -50,7 +81,7 @@ function makeSet(key: string, label: string, hint: string, test: (p: Pokemon) =>
   return { key, label, hint, ids: POKEDEX.filter(test).map((p) => p.id) };
 }
 
-export const GENERATION_SETS: PokemonSet[] = REGIONS.map((region, i) =>
+export const GENERATION_SETS: PokemonSet[] = REGION_NAMES.map((region, i) =>
   makeSet(`gen${i + 1}`, `Gen ${i + 1}`, region, (p) => p.kind === "species" && p.gen === i + 1),
 );
 

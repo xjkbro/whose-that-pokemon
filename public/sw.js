@@ -5,7 +5,8 @@
 const SHELL_CACHE = "shell"; // the page itself and its scripts, styles and fonts
 const SPRITE_CACHE = "sprites-v2"; // optimized pictures, about 17 KB each
 const VOICE_CACHE = "voice"; // name clips (about 9 KB each) and voice/index.json
-const KEEP = [SHELL_CACHE, SPRITE_CACHE, VOICE_CACHE];
+const CRY_CACHE = "cries"; // Pokémon cries, about 9 KB each
+const KEEP = [SHELL_CACHE, SPRITE_CACHE, VOICE_CACHE, CRY_CACHE];
 
 // All 1,151 pictures fit; this only stops runaway growth.
 const MAX_SPRITES = 2500;
@@ -65,6 +66,8 @@ self.addEventListener("fetch", (event) => {
   } else if (/^\/voice\/\w+\.mp3$/.test(url.pathname)) {
     // Requests carry ?v=<version>, so re-recorded clips get fresh entries.
     event.respondWith(cacheFirst(request, VOICE_CACHE));
+  } else if (/^\/cries\/\d+\.mp3$/.test(url.pathname)) {
+    event.respondWith(cacheFirst(request, CRY_CACHE));
   } else if (url.pathname.startsWith("/_next/static/")) {
     event.respondWith(cacheFirst(request, SHELL_CACHE));
   } else if (request.mode === "navigate") {
