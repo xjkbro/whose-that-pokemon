@@ -1,8 +1,10 @@
 // Service worker: keeps Pokémon pictures and the app's own files on the device,
 // so repeat games load fast and the app opens without a connection.
-const VERSION = "v2";
+const VERSION = "v3";
 const APP_CACHE = `app-${VERSION}`;
 const SPRITE_CACHE = "sprites-v2";
+// Voice clips are about 9 KB each; requests carry ?v=<version>, so re-recorded clips get fresh entries.
+const VOICE_CACHE = "voice";
 // Optimized pictures are roughly 20–40 KB each, so this stays around 15 MB.
 const MAX_SPRITES = 400;
 
@@ -13,7 +15,7 @@ self.addEventListener("activate", (event) => {
     caches
       .keys()
       .then((keys) =>
-        Promise.all(keys.filter((k) => k !== APP_CACHE && k !== SPRITE_CACHE).map((k) => caches.delete(k))),
+        Promise.all(keys.filter((k) => ![APP_CACHE, SPRITE_CACHE, VOICE_CACHE].includes(k)).map((k) => caches.delete(k))),
       )
       .then(() => self.clients.claim()),
   );
@@ -54,6 +56,8 @@ self.addEventListener("fetch", (event) => {
 
   if (url.origin === self.location.origin && url.pathname === "/_next/image") {
     event.respondWith(cacheFirst(request, SPRITE_CACHE, MAX_SPRITES));
+  } else if (url.origin === self.location.origin && /^\/voice\/\w+\.mp3$/.test(url.pathname)) {
+    event.respondWith(cacheFirst(request, VOICE_CACHE, 1500));
   } else if (url.origin === self.location.origin && url.pathname.startsWith("/_next/static/")) {
     event.respondWith(cacheFirst(request, APP_CACHE));
   } else if (url.origin === self.location.origin && request.mode === "navigate") {

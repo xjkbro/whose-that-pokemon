@@ -1,11 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { AudioToggles } from "./AudioToggles";
 import { Burst, PokeBall, ShowText } from "./art";
 import { LIVES, advance, answer, currentAnswer, type Run } from "@/lib/game";
 import { Sprite, preloadSprite } from "./Sprite";
 import { getPokemon } from "@/lib/pokedex";
-import { sayName, sounds } from "@/lib/sound";
+import { sounds } from "@/lib/sound";
+import { prepareClip, sayPokemon } from "@/lib/voice";
 import { saveRun, type Settings } from "@/lib/storage";
 
 const REVEAL_MS = { correct: 1800, wrong: 3200 };
@@ -15,11 +17,12 @@ const SPRITE_SIZES = "(orientation: landscape) 62vh, 70vw";
 interface Props {
   initialRun: Run;
   settings: Settings;
+  onSettings: (s: Settings) => void;
   onFinish: (run: Run) => void;
   onQuit: () => void;
 }
 
-export function PlayScreen({ initialRun, settings, onFinish, onQuit }: Props) {
+export function PlayScreen({ initialRun, settings, onSettings, onFinish, onQuit }: Props) {
   const [run, setRun] = useState(initialRun);
   const [paused, setPaused] = useState(false);
 
@@ -60,7 +63,7 @@ export function PlayScreen({ initialRun, settings, onFinish, onQuit }: Props) {
       setRun(next);
       saveRun(next);
       if (settings.sound) (next.answered.correct ? sounds.correct : sounds.wrong)();
-      if (settings.voice) sayName(getPokemon(currentAnswer(next)).name);
+      if (settings.voice) void sayPokemon(currentAnswer(next), getPokemon(currentAnswer(next)).name);
     },
     [run, settings, withPlayTime],
   );
@@ -131,6 +134,7 @@ export function PlayScreen({ initialRun, settings, onFinish, onQuit }: Props) {
             <button className="sticker bg-title-yellow py-4 text-2xl font-bold" onClick={() => setPaused(false)} autoFocus>
               Keep playing
             </button>
+            <AudioToggles settings={settings} onSettings={onSettings} />
             <button className="sticker py-3 text-lg font-semibold" onClick={quit}>
               Save and go to menu
             </button>
@@ -188,6 +192,11 @@ function Round({ run, settings, paused, onAnswer, onNext }: RoundProps) {
     const id = setTimeout(onNext, run.answered?.correct ? REVEAL_MS.correct : REVEAL_MS.wrong);
     return () => clearTimeout(id);
   }, [revealed, paused, onNext, run.answered]);
+
+  // Load this Pokémon's name clip now, so it plays the moment it's revealed.
+  useEffect(() => {
+    if (settings.voice) void prepareClip(targetId);
+  }, [settings.voice, targetId]);
 
   // Warm up the next Pokémon's picture so it shows up instantly.
   useEffect(() => {

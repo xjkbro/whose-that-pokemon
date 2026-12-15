@@ -7,7 +7,9 @@ import { PlayScreen } from "./PlayScreen";
 import { ResultsScreen } from "./ResultsScreen";
 import { createRun, type Run } from "@/lib/game";
 import { buildPool } from "@/lib/pokedex";
-import { sounds, unlockAudio } from "@/lib/sound";
+import { startMusic, stopMusic } from "@/lib/music";
+import { getAudio, setAudioActive, sounds, unlockAudio } from "@/lib/sound";
+import { sayIntro } from "@/lib/voice";
 import { loadBests, loadRun, loadSettings, recordBest, saveRun, saveSettings, type Settings } from "@/lib/storage";
 
 type Screen =
@@ -38,6 +40,28 @@ export default function GameApp() {
     }
   }, []);
 
+  // Music follows the setting. Browsers only allow sound after a tap, so the first tap starts it.
+  useEffect(() => {
+    const sync = () => {
+      if (!settings.music) stopMusic();
+      else if (getAudio()) startMusic();
+    };
+    sync();
+    const onFirstTap = () => {
+      unlockAudio();
+      sync();
+    };
+    window.addEventListener("pointerdown", onFirstTap, { once: true });
+    return () => window.removeEventListener("pointerdown", onFirstTap);
+  }, [settings.music]);
+
+  // No sound while the app is in the background.
+  useEffect(() => {
+    const onVisibility = () => setAudioActive(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, []);
+
   const updateSettings = (s: Settings) => {
     setSettings(s);
     saveSettings(s);
@@ -50,6 +74,7 @@ export default function GameApp() {
 
   const startNew = (keys: string[]) => {
     unlockAudio();
+    if (settings.voice) void sayIntro();
     const run = createRun(buildPool(keys), settings.timerSeconds);
     saveRun(run);
     setSavedRun(null);
@@ -70,7 +95,15 @@ export default function GameApp() {
 
   switch (screen.name) {
     case "play":
-      return <PlayScreen initialRun={screen.run} settings={settings} onFinish={finish} onQuit={goHome} />;
+      return (
+        <PlayScreen
+          initialRun={screen.run}
+          settings={settings}
+          onSettings={updateSettings}
+          onFinish={finish}
+          onQuit={goHome}
+        />
+      );
     case "results":
       return (
         <ResultsScreen

@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Burst, ShowText } from "./art";
+import { AudioToggles } from "./AudioToggles";
 import { Sprite } from "./Sprite";
 import { TIMER_CHOICES, type Run } from "@/lib/game";
 import { ALL_SET, GENERATION_SETS, SPECIAL_SETS, buildPool, type PokemonSet } from "@/lib/pokedex";
@@ -84,7 +85,7 @@ export function HomeScreen(props: Props) {
           <p className="text-sm font-medium text-ink/70">Tap more than one to mix them together.</p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-3">
+        <div className="flex flex-col gap-3">
           <fieldset className="flex items-center gap-2">
             <legend className="sr-only">Time to answer</legend>
             <span className="font-semibold">Time</span>
@@ -99,20 +100,7 @@ export function HomeScreen(props: Props) {
               </button>
             ))}
           </fieldset>
-          <button
-            className="sticker px-3 py-1.5 font-semibold"
-            aria-pressed={settings.sound}
-            onClick={() => onSettings({ ...settings, sound: !settings.sound })}
-          >
-            Sounds {settings.sound ? "on" : "off"}
-          </button>
-          <button
-            className="sticker px-3 py-1.5 font-semibold"
-            aria-pressed={settings.voice}
-            onClick={() => onSettings({ ...settings, voice: !settings.voice })}
-          >
-            Say names {settings.voice ? "on" : "off"}
-          </button>
+          <AudioToggles settings={settings} onSettings={onSettings} />
         </div>
 
         <div className="flex flex-col gap-3 sm:flex-row">

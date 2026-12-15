@@ -27,12 +27,31 @@ npm run dev        # http://localhost:3000
 | `app/api/hall-of-fame` | Hall of Fame API. Names are checked in `lib/leaderboard.ts`. |
 | `lib/leaderboard-store.ts` | Saves the Hall of Fame in SQLite at `$DATA_DIR/whosethat.db` (default `.data/`). |
 | `bin/hof` | Hall of Fame admin command (see below). |
+| `lib/music.ts`, `lib/voice.ts` | Background music, and the spoken names (recorded clips or device voice). |
+| `scripts/build-voices.mjs` | Records the name clips (see below). |
 | `components/Sprite.tsx` | Pokémon pictures, served through Next's image optimizer. |
 | `public/sw.js` | Service worker: caches pictures so repeat games load fast. |
 
 ## Pokémon pictures and PokeAPI
 
 The game never calls PokeAPI while people play: all Pokémon data is in `lib/pokedex.json`. Pictures come from PokeAPI's sprite repository on GitHub, but players don't fetch them from GitHub. Your server downloads each picture once, saves a small WebP copy (Pikachu goes from 118 KB to 17 KB) and serves that copy to everyone for a year. Copies live in `.next/cache/images`. A redeploy clears them, so each picture is fetched once more after that.
+
+## Voice and music
+
+The background music is an original 8-bit loop played live in `lib/music.ts`; there are no music files.
+
+Names are spoken from recorded clips in `public/voice/`, made once with OpenAI text-to-speech:
+
+```bash
+npm run voices -- --dry-run                 # what would be recorded, and the cost (about $0.45)
+OPENAI_API_KEY=sk-... npm run voices        # record all missing clips (safe to stop and rerun)
+npm run voices -- --only=25,intro --force   # re-record some clips
+npm run voices -- --voice=cedar --force     # try a different voice (default: marin)
+```
+
+To fix a mispronounced name, add a respelling to `scripts/voice-pronunciations.json` (e.g. `{ "25": "Pee-ka-choo" }`) and re-record it. Commit `public/voice/` after recording. Without clips, the game uses the most natural voice built into the device.
+
+OpenAI is shutting down these speech models on January 6, 2027. Recorded clips keep working; only recording new ones needs the API.
 
 ## Deploy on Dokploy
 

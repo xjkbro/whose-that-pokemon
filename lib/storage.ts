@@ -3,10 +3,11 @@ import type { Run, TimerSeconds } from "./game";
 export interface Settings {
   timerSeconds: TimerSeconds;
   sound: boolean;
+  music: boolean;
   voice: boolean;
 }
 
-export const DEFAULT_SETTINGS: Settings = { timerSeconds: 15, sound: true, voice: true };
+export const DEFAULT_SETTINGS: Settings = { timerSeconds: 15, sound: true, music: true, voice: true };
 
 const KEYS = {
   settings: "wtp:settings",
