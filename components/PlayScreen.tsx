@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AudioToggles } from "./AudioToggles";
 import { Burst, PokeBall, ShowText } from "./art";
-import { LIVES, advance, answer, currentAnswer, type Run } from "@/lib/game";
+import { LIVES, advance, answer, currentAnswer, skip, type Run } from "@/lib/game";
 import { Sprite, preloadSprite } from "./Sprite";
 import { getPokemon } from "@/lib/pokedex";
 import { sounds } from "@/lib/sound";
@@ -11,8 +11,6 @@ import { prepareClip, sayPokemon } from "@/lib/voice";
 import { saveRun, type Settings } from "@/lib/storage";
 
 const REVEAL_MS = { correct: 1800, wrong: 3200 };
-// Roughly how wide the Pokémon shows: most of the width on phones, most of the height on tablets.
-const SPRITE_SIZES = "(orientation: landscape) 62vh, 70vw";
 
 interface Props {
   initialRun: Run;
@@ -79,6 +77,13 @@ export function PlayScreen({ initialRun, settings, onSettings, onFinish, onQuit 
     saveRun(next);
   }, [run, onFinish, withPlayTime]);
 
+  const handleSkip = useCallback(() => {
+    const next = skip(run);
+    if (next === run) return;
+    setRun(next);
+    saveRun(next);
+  }, [run]);
+
   const quit = () => {
     saveRun(withPlayTime(run));
     onQuit();
@@ -114,12 +119,13 @@ export function PlayScreen({ initialRun, settings, onSettings, onFinish, onQuit 
       </header>
 
       <Round
-        key={run.index}
+        key={`${run.index}-${currentAnswer(run)}`}
         run={run}
         settings={settings}
         paused={paused}
         onAnswer={handleAnswer}
         onNext={handleNext}
+        onSkip={handleSkip}
       />
 
       {paused && (
@@ -151,10 +157,11 @@ interface RoundProps {
   paused: boolean;
   onAnswer: (choice: number | null) => void;
   onNext: () => void;
+  onSkip: () => void;
 }
 
 /** One Pokémon to guess. Remounted for every new Pokémon, which resets the timer and image. */
-function Round({ run, settings, paused, onAnswer, onNext }: RoundProps) {
+function Round({ run, settings, paused, onAnswer, onNext, onSkip }: RoundProps) {
   const targetId = currentAnswer(run);
   const target = getPokemon(targetId);
   const revealed = run.answered !== null;
@@ -202,7 +209,7 @@ function Round({ run, settings, paused, onAnswer, onNext }: RoundProps) {
   useEffect(() => {
     const nextId = run.order[run.index + 1];
     if (loadState === "ready" && nextId) {
-      preloadSprite(nextId, SPRITE_SIZES);
+      preloadSprite(nextId);
     }
   }, [loadState, run.order, run.index]);
 
@@ -216,6 +223,7 @@ function Round({ run, settings, paused, onAnswer, onNext }: RoundProps) {
     setAttempt((a) => a + 1);
   };
 
+  const canSkip = run.index < run.order.length - 1;
   const timedOut = revealed && run.answered?.choice === null;
   const seconds = Math.ceil(msLeft / 1000);
   const fraction = msLeft / (run.timerSeconds * 1000);
@@ -231,7 +239,6 @@ function Round({ run, settings, paused, onAnswer, onNext }: RoundProps) {
             key={attempt}
             id={targetId}
             fallback={attempt === 1}
-            sizes={SPRITE_SIZES}
             priority
             alt={revealed ? target.name : "Mystery Pokémon"}
             onLoad={() => setLoadState("ready")}
@@ -249,9 +256,17 @@ function Round({ run, settings, paused, onAnswer, onNext }: RoundProps) {
         {loadState === "failed" && (
           <div className="sticker relative flex max-w-xs flex-col items-center gap-3 p-5 text-center">
             <p className="text-lg font-semibold">This picture didn&apos;t load. Check the internet connection.</p>
-            <button className="sticker bg-title-yellow px-6 py-2 text-xl font-bold" onClick={retry}>
-              Try again
-            </button>
+            <div className="flex gap-2">
+              <button className="sticker bg-title-yellow px-5 py-2 text-xl font-bold" onClick={retry}>
+                Try again
+              </button>
+              {canSkip && (
+                <button className="sticker px-5 py-2 text-xl font-bold" onClick={onSkip}>
+                  Skip
+                </button>
+              )}
+            </div>
+            {canSkip && <p className="text-sm font-medium text-ink/70">Skipped Pokémon come back at the end.</p>}
           </div>
         )}
 

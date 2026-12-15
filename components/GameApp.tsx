@@ -6,6 +6,7 @@ import { HomeScreen } from "./HomeScreen";
 import { PlayScreen } from "./PlayScreen";
 import { ResultsScreen } from "./ResultsScreen";
 import { createRun, type Run } from "@/lib/game";
+import { isInstalled, saveForOffline, type OfflineProgress } from "@/lib/offline";
 import { buildPool } from "@/lib/pokedex";
 import { startMusic, stopMusic } from "@/lib/music";
 import { getAudio, setAudioActive, sounds, unlockAudio } from "@/lib/sound";
@@ -26,6 +27,7 @@ export default function GameApp() {
   const [settings, setSettings] = useState(loadSettings);
   const [savedRun, setSavedRun] = useState(loadRun);
   const [bests, setBests] = useState(loadBests);
+  const [offline, setOffline] = useState<OfflineProgress | null>(null);
   const [selected, setSelected] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem(SELECTION_KEY) ?? '["all"]');
@@ -54,6 +56,18 @@ export default function GameApp() {
     window.addEventListener("pointerdown", onFirstTap, { once: true });
     return () => window.removeEventListener("pointerdown", onFirstTap);
   }, [settings.music]);
+
+  // Installed to the home screen: quietly save everything needed to play offline.
+  // Waits a few seconds so the first game starts without competing for the connection.
+  useEffect(() => {
+    if (!isInstalled()) return;
+    const stop = new AbortController();
+    const timer = setTimeout(() => saveForOffline(setOffline, stop.signal).catch(() => {}), 4000);
+    return () => {
+      clearTimeout(timer);
+      stop.abort();
+    };
+  }, []);
 
   // No sound while the app is in the background.
   useEffect(() => {
@@ -132,6 +146,7 @@ export default function GameApp() {
             setScreen({ name: "play", run: savedRun });
           }}
           onHallOfFame={() => setScreen({ name: "hall-of-fame" })}
+          offline={offline}
         />
       );
   }

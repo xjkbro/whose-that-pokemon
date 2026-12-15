@@ -6,6 +6,7 @@ import { AudioToggles } from "./AudioToggles";
 import { Sprite } from "./Sprite";
 import { TIMER_CHOICES, type Run } from "@/lib/game";
 import { ALL_SET, GENERATION_SETS, SPECIAL_SETS, buildPool, type PokemonSet } from "@/lib/pokedex";
+import type { OfflineProgress } from "@/lib/offline";
 import type { Settings } from "@/lib/storage";
 
 interface Props {
@@ -18,12 +19,13 @@ interface Props {
   onPlay: () => void;
   onContinue: () => void;
   onHallOfFame: () => void;
+  offline: OfflineProgress | null;
 }
 
 const TEASER_IDS = [25, 6, 150, 133, 94, 448, 658, 778, 39, 143, 887, 1000];
 
 export function HomeScreen(props: Props) {
-  const { settings, onSettings, selected, onSelect, savedRun, bests, onPlay, onContinue, onHallOfFame } = props;
+  const { settings, onSettings, selected, onSelect, savedRun, bests, onPlay, onContinue, onHallOfFame, offline } = props;
   const [teaser] = useState(() => TEASER_IDS[Math.floor(Math.random() * TEASER_IDS.length)]);
   const pool = buildPool(selected);
   const allSelected = pool.key === "all";
@@ -44,7 +46,6 @@ export function HomeScreen(props: Props) {
         <Sprite
           id={teaser}
           alt=""
-          sizes="13rem"
           priority
           className="silhouette relative aspect-square w-[min(52%,13rem)] object-contain"
         />
@@ -116,6 +117,13 @@ export function HomeScreen(props: Props) {
             Your best here: {best} of {pool.ids.length}
           </p>
         ) : null}
+        {offline && (
+          <p className="-mt-2 text-center text-sm font-medium text-ink/60 sm:text-left" role="status">
+            {offline.saved >= offline.total
+              ? "Ready to play offline"
+              : `Saving for offline play: ${Math.floor((offline.saved / offline.total) * 100)}%`}
+          </p>
+        )}
       </section>
     </div>
   );

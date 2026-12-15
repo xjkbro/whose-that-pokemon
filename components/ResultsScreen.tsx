@@ -47,7 +47,7 @@ export function ResultsScreen({ run, previousBest, onPlayAgain, onMenu, onHallOf
           <ul className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {run.missed.map((id) => (
               <li key={id} className="flex flex-col items-center rounded-2xl bg-sky-100 p-2 text-center">
-                <Sprite id={id} alt="" sizes="7rem" className="aspect-square w-full max-w-28 object-contain" />
+                <Sprite id={id} alt="" className="aspect-square w-full max-w-28 object-contain" />
                 <span className="text-lg leading-tight font-semibold">{getPokemon(id).name}</span>
               </li>
             ))}

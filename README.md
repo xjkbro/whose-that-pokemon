@@ -30,11 +30,19 @@ npm run dev        # http://localhost:3000
 | `lib/music.ts`, `lib/voice.ts` | Background music, and the spoken names (recorded clips or device voice). |
 | `scripts/build-voices.mjs` | Records the name clips (see below). |
 | `components/Sprite.tsx` | Pokémon pictures, served through Next's image optimizer. |
-| `public/sw.js` | Service worker: caches pictures so repeat games load fast. |
+| `public/sw.js`, `lib/offline.ts` | Service worker and the background download for offline play. |
 
 ## Pokémon pictures and PokeAPI
 
 The game never calls PokeAPI while people play: all Pokémon data is in `lib/pokedex.json`. Pictures come from PokeAPI's sprite repository on GitHub, but players don't fetch them from GitHub. Your server downloads each picture once, saves a small WebP copy (Pikachu goes from 118 KB to 17 KB) and serves that copy to everyone for a year. Copies live in `.next/cache/images`. A redeploy clears them, so each picture is fetched once more after that.
+
+## Offline play
+
+When the game is opened from its home-screen icon, `lib/offline.ts` quietly saves everything it needs into the browser's storage: the app, all 1,151 pictures and all voice clips (about 34 MB, roughly a minute on good Wi-Fi). It starts a few seconds after launch, pauses while offline, skips devices in data-saver mode, and fills in anything missing on each launch. The home screen shows "Saving for offline play: N%" and then "Ready to play offline". In a normal browser tab nothing is downloaded beyond what's played.
+
+Offline, everything works except the Hall of Fame. If a picture can't load, the player can skip that Pokémon; it comes back at the end of the game.
+
+Each Pokémon has exactly one picture URL (`deviceSizes: [640]` in `next.config.ts`, see `lib/sprites.ts`); keep it that way, or saved pictures won't match. Cache names are shared between `public/sw.js` and `lib/offline.ts`.
 
 ## Voice and music
 

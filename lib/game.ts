@@ -127,6 +127,18 @@ export function advance(run: Run, rng: Rng = Math.random): Run {
   };
 }
 
+/**
+ * Put the current Pokémon at the back of the line, for when its picture can't load
+ * (for example offline). It isn't dropped, so a full run still has to guess every one.
+ */
+export function skip(run: Run, rng: Rng = Math.random): Run {
+  if (run.status !== "playing" || run.answered || run.index >= run.order.length - 1) return run;
+  const order = [...run.order];
+  const [current] = order.splice(run.index, 1);
+  order.push(current);
+  return { ...run, order, options: makeOptions(order[run.index], order, rng) };
+}
+
 export function isHallOfFameRun(run: Run) {
   return run.poolKey === "all" && run.status === "won";
 }

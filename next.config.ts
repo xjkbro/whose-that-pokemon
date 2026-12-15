@@ -20,6 +20,10 @@ const nextConfig: NextConfig = {
         search: "",
       },
     ],
+    // One width only (the 475px artwork is never enlarged), so each Pokémon has exactly one
+    // picture URL on every device. The offline download relies on this; see lib/sprites.ts.
+    deviceSizes: [640],
+    imageSizes: [],
     // The artwork never changes, so keep copies for a year.
     minimumCacheTTL: 60 * 60 * 24 * 365,
   },
