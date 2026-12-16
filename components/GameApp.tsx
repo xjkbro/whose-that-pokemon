@@ -45,11 +45,28 @@ export default function GameApp() {
     }
   }, []);
 
-  // Music follows the setting. Browsers only allow sound after a tap, so the first tap starts it.
+  // No pinch-zoom on iPhone and iPad, where the viewport setting is ignored (see app/layout.tsx).
+  useEffect(() => {
+    const stop = (e: Event) => e.preventDefault();
+    const stopPinch = (e: TouchEvent) => {
+      if (e.touches.length > 1) e.preventDefault();
+    };
+    const opts = { passive: false };
+    for (const type of ["gesturestart", "gesturechange", "gestureend"]) document.addEventListener(type, stop, opts);
+    document.addEventListener("touchmove", stopPinch, opts);
+    return () => {
+      for (const type of ["gesturestart", "gesturechange", "gestureend"]) document.removeEventListener(type, stop);
+      document.removeEventListener("touchmove", stopPinch);
+    };
+  }, []);
+
+  // Music follows the setting: the Route song while playing, Hometown everywhere else.
+  // Browsers only allow sound after a tap, so the first tap starts it.
+  const song = screen.name === "play" ? "route" : "hometown";
   useEffect(() => {
     const sync = () => {
       if (!settings.music) stopMusic();
-      else if (getAudio()) startMusic();
+      else if (getAudio()) startMusic(song);
     };
     sync();
     const onFirstTap = () => {
@@ -58,7 +75,7 @@ export default function GameApp() {
     };
     window.addEventListener("pointerdown", onFirstTap, { once: true });
     return () => window.removeEventListener("pointerdown", onFirstTap);
-  }, [settings.music]);
+  }, [settings.music, song]);
 
   // Installed to the home screen: quietly save everything needed to play offline.
   // Waits a few seconds so the first game starts without competing for the connection.

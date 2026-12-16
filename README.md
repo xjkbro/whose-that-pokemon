@@ -31,7 +31,8 @@ npm run dev        # http://localhost:3000
 | `app/api/hall-of-fame` | Hall of Fame API. Names are checked in `lib/leaderboard.ts`. |
 | `lib/leaderboard-store.ts` | Saves the Hall of Fame in SQLite at `$DATA_DIR/whosethat.db` (default `.data/`). |
 | `bin/hof` | Hall of Fame admin command (see below). |
-| `lib/music.ts`, `lib/voice.ts` | Background music, and the spoken names (recorded clips or device voice). |
+| `lib/music.ts`, `lib/songs.ts`, `lib/synth.ts` | Background music: player, songs and instruments. |
+| `lib/voice.ts` | Spoken names (recorded clips or device voice) and Pokémon cries. |
 | `scripts/build-voices.mjs` | Records the name clips (see below). |
 | `scripts/build-cries.mjs` | Downloads every Pokémon's cry from PokeAPI's cries repository into `public/cries/` as small MP3s (needs ffmpeg). Skips ones already there; `--force` redoes them. |
 | `components/Sprite.tsx` | Pokémon pictures, served through Next's image optimizer. |
@@ -51,7 +52,7 @@ Each Pokémon has exactly one picture URL (`deviceSizes: [640]` in `next.config.
 
 ## Voice and music
 
-The background music is an original 8-bit loop played live in `lib/music.ts`; there are no music files.
+The background music is original, in the style of handheld consoles, and played live, so there are no music files. "Hometown" plays on the menus and "Route" during a game; the songs are written out in `lib/songs.ts`, the instruments are in `lib/synth.ts` and the player is `lib/music.ts`. The first loop the game had is still there as "Classic".
 
 Names are spoken from recorded clips in `public/voice/`, made once with OpenAI text-to-speech:
 

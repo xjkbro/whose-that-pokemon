@@ -339,18 +339,39 @@ function Round({ run, settings, paused, isNewEntry, onAnswer, onNext, onSkip, on
           <TimerRing seconds={seconds} fraction={fraction} className="absolute top-0 right-0 size-16 sm:size-20" />
         )}
 
-        {correct && !shinyMissing && loadState === "ready" && (
-          <button
-            className="sticker pop-in absolute top-0 left-0 flex items-center gap-1.5 px-3 py-2 text-lg font-bold"
-            aria-pressed={shiny}
-            onClick={() => {
-              setShiny((v) => !v);
-              setStay(true);
-            }}
-          >
-            <Sparkle className="size-5" />
-            Shiny
-          </button>
+        {correct && loadState === "ready" && (
+          <div className="pop-in absolute top-0 left-0 flex max-w-[75%] flex-col items-start gap-2">
+            <div className="flex gap-2">
+              {!shinyMissing && (
+                <button
+                  className="sticker flex items-center gap-1.5 px-3 py-2 text-lg font-bold"
+                  aria-pressed={shiny}
+                  onClick={() => {
+                    setShiny((v) => !v);
+                    setStay(true);
+                  }}
+                >
+                  <Sparkle className="size-5" />
+                  Shiny
+                </button>
+              )}
+              <button
+                className="sticker flex items-center gap-1.5 px-3 py-2 text-lg font-bold"
+                onClick={() => {
+                  void playCry(cryUrl(target));
+                  setStay(true);
+                }}
+              >
+                <SpeakerIcon className="size-5" />
+                Cry
+              </button>
+            </div>
+            <div className="sticker flex gap-1.5 px-2 py-1.5" aria-label={`Type: ${target.types.join(" and ")}`}>
+              {target.types.map((t) => (
+                <TypeBadge key={t} type={t} />
+              ))}
+            </div>
+          </div>
         )}
 
         {revealed && (
@@ -455,14 +476,26 @@ function Hint({ kind, p }: { kind: Lifeline; p: Pokemon }) {
     case "cry":
       return (
         <button className="flex items-center gap-1.5" onClick={() => playCry(cryUrl(p))}>
-          <svg viewBox="0 0 20 20" className="size-5" aria-hidden>
-            <path d="M3 8h3l4-4v12l-4-4H3z" fill="currentColor" />
-            <path d="M13 6.5a5 5 0 0 1 0 7M15.5 4a8.5 8.5 0 0 1 0 12" stroke="currentColor" strokeWidth="1.8" fill="none" strokeLinecap="round" />
-          </svg>
+          <SpeakerIcon className="size-5" />
           Play cry again
         </button>
       );
   }
+}
+
+function SpeakerIcon({ className }: { className: string }) {
+  return (
+    <svg viewBox="0 0 20 20" className={className} aria-hidden>
+      <path d="M3 8h3l4-4v12l-4-4H3z" fill="currentColor" />
+      <path
+        d="M13 6.5a5 5 0 0 1 0 7M15.5 4a8.5 8.5 0 0 1 0 12"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        fill="none"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
 }
 
 function Sparkle({ className }: { className: string }) {

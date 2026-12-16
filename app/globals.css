@@ -35,7 +35,8 @@ body {
   color: var(--ink);
   font-family: var(--font-fredoka), system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
+  /* Scrolling only: no pinch-zoom and no double-tap zoom. */
+  touch-action: pan-x pan-y;
   user-select: none;
 }
 

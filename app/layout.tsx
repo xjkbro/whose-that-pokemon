@@ -15,6 +15,10 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   themeColor: "#ef4a23",
   viewportFit: "cover",
+  // No zooming: it's a game, and a pinch by accident left kids stuck zoomed in.
+  // iOS ignores these two; components/GameApp.tsx blocks pinching there.
+  maximumScale: 1,
+  userScalable: false,
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
